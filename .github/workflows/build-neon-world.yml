@@ -9,10 +9,10 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     steps:
-      - name: Download project
+      - name: Checkout project
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -24,37 +24,40 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install Android SDK
+      - name: Install Android packages
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses
 
-      - name: Install Godot
+      - name: Download Godot
         run: |
-          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
-          unzip -q Godot_v4.3-stable_linux.x86_64.zip -d godot
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -O godot.zip
+          unzip -q godot.zip -d godot
           chmod +x godot/Godot_v4.3-stable_linux.x86_64
 
-      - name: Install export templates
+      - name: Download Godot export templates
         run: |
-          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O templates.tpz
           mkdir templates
-          unzip -q Godot_v4.3-stable_export_templates.tpz -d templates
+          unzip -q templates.tpz -d templates
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable
           cp -r templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
 
-      - name: Find Godot project
+      - name: Extract game project
         run: |
           unzip -q TAHA_NEON_WORLD_ULTRA_Project.zip -d source
-          find source -name project.godot
-          PROJECT_DIR="$(dirname "$(find source -name project.godot | head -n 1)")"
+          PROJECT_DIR="$(dirname "$(find source -name project.godot -print -quit)")"
+          if [ ! -f "$PROJECT_DIR/project.godot" ]; then
+            echo "project.godot not found"
+            exit 1
+          fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Import project
         run: |
           godot/Godot_v4.3-stable_linux.x86_64 --headless --editor --path "$PROJECT_DIR" --quit
 
-      - name: Export APK
+      - name: Export Android APK
         run: |
           mkdir -p dist
           godot/Godot_v4.3-stable_linux.x86_64 --headless --path "$PROJECT_DIR" --export-debug "Android" dist/TAHA-NEON-WORLD.apk
