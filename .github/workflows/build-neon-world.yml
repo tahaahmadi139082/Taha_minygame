@@ -1,0 +1,66 @@
+
+name: Build TAHA NEON WORLD APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install Godot
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q Godot_v4.3-stable_linux.x86_64.zip -d godot
+          chmod +x godot/Godot_v4.3-stable_linux.x86_64
+
+      - name: Install export templates
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          mkdir templates
+          unzip -q Godot_v4.3-stable_export_templates.tpz -d templates
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          cp -r templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+
+      - name: Find Godot project
+        run: |
+          unzip -q TAHA_NEON_WORLD_ULTRA_Project.zip -d source
+          find source -name project.godot
+          PROJECT_DIR="$(dirname "$(find source -name project.godot | head -n 1)")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Import project
+        run: |
+          godot/Godot_v4.3-stable_linux.x86_64 --headless --editor --path "$PROJECT_DIR" --quit
+
+      - name: Export APK
+        run: |
+          mkdir -p dist
+          godot/Godot_v4.3-stable_linux.x86_64 --headless --path "$PROJECT_DIR" --export-debug "Android" dist/TAHA-NEON-WORLD.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TAHA-NEON-WORLD-APK
+          path: dist/TAHA-NEON-WORLD.apk
